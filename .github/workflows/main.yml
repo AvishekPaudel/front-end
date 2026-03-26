@@ -8,26 +8,24 @@ on:
     - "*"  # run for tags
   pull_request:
     branches:
-    - "*"  # run for branches
-    tags:
-    - "*"  # run for tags
+    - "*"
 
 jobs:
   test:
     runs-on: ubuntu-latest
     env:
-      GROUP: avishekpaudel 
+      GROUP: avishekpaudel
       COMMIT: ${{ github.sha }}
       REPO: front-end
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
 
     #
     #
-    # Set up  node
-    - uses: actions/setup-node@v1
+    # Set up node
+    - uses: actions/setup-node@v4
       with:
-        node-version: '4.x'
+        node-version: '24.x'
 
     #
     #
@@ -46,13 +44,12 @@ jobs:
     #
     # Build docker image for service
     - name: Build docker image
-      uses: docker/build-push-action@v1
+      uses: docker/build-push-action@v6
       with:
         push: false
-        repository: ${{ env.GROUP }}/${{ env.REPO }}
-        tag_with_ref: true
-        tag_with_sha: true
-        tags: ${{ github.sha }}
+        tags: |
+          ${{ env.GROUP }}/${{ env.REPO }}:${{ github.sha }}
+          ${{ env.GROUP }}/${{ env.REPO }}:latest
 
     #
     #
@@ -65,12 +62,18 @@ jobs:
     #
     #
     # Push to dockerhub
-    - name: Push to Docker Hub
-      uses: docker/build-push-action@v1
+    - name: Login to Docker Hub
       if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/master'
+      uses: docker/login-action@v3
       with:
         username: ${{ secrets.DOCKER_USER }}
         password: ${{ secrets.DOCKER_PASS }}
-        repository: ${{ env.GROUP }}/${{ env.REPO }}
-        tag_with_ref: true
-        tag_with_sha: true
+
+    - name: Push to Docker Hub
+      uses: docker/build-push-action@v6
+      if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/master'
+      with:
+        push: true
+        tags: |
+          ${{ env.GROUP }}/${{ env.REPO }}:${{ github.sha }}
+          ${{ env.GROUP }}/${{ env.REPO }}:latest
